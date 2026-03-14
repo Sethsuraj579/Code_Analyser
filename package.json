@@ -1,0 +1,31 @@
+{
+  "name": "surajchat-semantic-skeleton",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Semantic skeleton + plan_context pipeline on top of gemini-cli",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "verify:quick": "npm run typecheck && npm test",
+    "verify:all": "npm run typecheck && npm test && npm run baseline:run && npm run skeleton:benchmark && npm run skeleton:build && npm run demo:mcp -- --dryRun true",
+    "test:mcp-smoke": "vitest run tests/mcp/smoke.test.ts",
+    "demo:mcp": "tsx demo/runMcpDemo.ts",
+    "mcp:start": "tsx mcp-server/src/index.ts",
+    "baseline:run": "tsx eval/runners/runBaseline.ts",
+    "skeleton:build": "tsx eval/runners/buildSkeleton.ts",
+    "skeleton:benchmark": "tsx eval/runners/runSkeletonBenchmark.ts"
+  },
+  "dependencies": {
+    "pino": "^9.6.0",
+    "ts-morph": "^25.0.1",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@google/gemini-cli": "^0.33.1",
+    "@types/node": "^22.13.10",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.9"
+  }
+}

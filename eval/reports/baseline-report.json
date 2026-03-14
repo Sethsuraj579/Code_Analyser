@@ -1,0 +1,27 @@
+{
+  "generatedAt": "2026-03-14T17:10:32.625Z",
+  "tasks": 2,
+  "dryRun": true,
+  "avgInputTokens": 13897,
+  "avgOutputTokens": 9,
+  "avgDurationMs": 0,
+  "passRate": null,
+  "results": [
+    {
+      "taskId": "explain-plan-context",
+      "variant": "baseline",
+      "inputTokens": 13897,
+      "outputTokens": 9,
+      "durationMs": 0,
+      "passed": null
+    },
+    {
+      "taskId": "explain-skeleton",
+      "variant": "baseline",
+      "inputTokens": 13897,
+      "outputTokens": 9,
+      "durationMs": 0,
+      "passed": null
+    }
+  ]
+}

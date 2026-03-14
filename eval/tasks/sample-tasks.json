@@ -1,0 +1,12 @@
+[
+  {
+    "id": "explain-plan-context",
+    "query": "Explain how planContext chooses files under token budget",
+    "expectedContains": ["token", "budget", "files"]
+  },
+  {
+    "id": "explain-skeleton",
+    "query": "What does the skeleton extractor keep from source files?",
+    "expectedContains": ["exports", "imports", "signature"]
+  }
+]

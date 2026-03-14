@@ -1,0 +1,50 @@
+{
+  "generatedAt": "2026-03-14T17:10:34.528Z",
+  "dryRun": true,
+  "tokenBudget": 4000,
+  "maxHops": 2,
+  "tasks": 2,
+  "averages": {
+    "baselineInputTokens": 13897,
+    "skeletonInputTokens": 1125,
+    "tokenReductionPct": 0.9190472763905879,
+    "baselineDurationMs": 0,
+    "skeletonDurationMs": 0
+  },
+  "baseline": [
+    {
+      "taskId": "explain-plan-context",
+      "variant": "baseline",
+      "inputTokens": 13897,
+      "outputTokens": 9,
+      "durationMs": 0,
+      "passed": null
+    },
+    {
+      "taskId": "explain-skeleton",
+      "variant": "baseline",
+      "inputTokens": 13897,
+      "outputTokens": 9,
+      "durationMs": 0,
+      "passed": null
+    }
+  ],
+  "skeleton": [
+    {
+      "taskId": "explain-plan-context",
+      "variant": "skeleton",
+      "inputTokens": 1180,
+      "outputTokens": 9,
+      "durationMs": 0,
+      "passed": null
+    },
+    {
+      "taskId": "explain-skeleton",
+      "variant": "skeleton",
+      "inputTokens": 1070,
+      "outputTokens": 9,
+      "durationMs": 0,
+      "passed": null
+    }
+  ]
+}
