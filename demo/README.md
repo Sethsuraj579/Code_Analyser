@@ -1,72 +1,83 @@
-# Demo Notes (for mentor call)
+# MCP Demo Guide
 
-I kept this simple so I can follow it quickly during a demo.
+This document provides a clear and repeatable demo flow for the semantic skeleton and context planning pipeline.
 
-## What I can show right now
-- semantic skeleton extraction is working
-- context planning under token budget is working
-- MCP tool flow works (`initialize -> tools/list -> plan_context -> run_query`)
-- real Gemini call works when quota is available
+## Demo Scope
 
-## Setup I run in a fresh terminal
+The current demo covers:
+- semantic skeleton extraction
+- token-budget-aware context planning
+- MCP workflow: `initialize -> tools/list -> plan_context -> run_query`
+- live Gemini execution when quota and credentials are available
+
+## Prerequisites
+
+Run the following in a fresh terminal:
 
 ```bash
 npm install
 export GEMINI_CLI_CMD="$PWD/node_modules/.bin/gemini"
 export GEMINI_API_KEY="YOUR_API_KEY"
-# optional if I want to force model
+# optional
 # export GEMINI_MODEL="gemini-2.5-flash"
 ```
 
-## Quick check (daily use)
+## Validation Commands
+
+Quick daily validation:
 
 ```bash
 npm run verify:quick
 ```
 
-This is enough for me to know code + tests are healthy.
-
-## Full check (before presenting)
+Full pre-demo validation:
 
 ```bash
 npm run verify:all
 ```
 
-This one runs benchmarks + demo, so it takes longer.
+## Live Demo Commands
 
-## Main live command I use in demo
+Primary live run (real model call):
 
 ```bash
 npm run demo:mcp -- --dryRun false --tokenBudget 1500 --maxHops 1
 ```
 
-Fallback if quota is exhausted:
+Fallback run (deterministic, no external model call):
 
 ```bash
 npm run demo:mcp -- --dryRun true --tokenBudget 1500 --maxHops 1
 ```
 
-## Files I open while explaining
+## Suggested Files to Present
+
 - `core/skeleton/extractor.ts`
 - `core/selector/planContext.ts`
 - `mcp-server/src/index.ts`
 - `eval/reports/skeleton-benchmark-report.json`
 - `artifacts/skeleton/skeleton.json`
 
-## Short talk track (my version)
-1. Sending full repo to model is expensive and noisy.
-2. So I extract only API-shape info (exports, signatures, docs, imports).
-3. Then I pick relevant files using query match + dependency hops + token budget.
-4. Then I expose this through MCP tools.
-5. Benchmark report shows token reduction.
+## Suggested Talk Track
 
-## If something fails during live demo
-- Quota error (429): reduce `tokenBudget`, reduce `maxHops`, switch model, or wait reset.
-- Auth error: check `GEMINI_API_KEY`.
-- If I need guaranteed output during meeting: use `--dryRun true`.
+1. Sending full repositories to LLMs is expensive and noisy.
+2. The pipeline extracts semantic skeletons (exports, signatures, docs, imports).
+3. Context is selected using query relevance, dependency hops, and token budget.
+4. Results are exposed through MCP tools for external agent consumption.
+5. Benchmark artifacts demonstrate context reduction and improved focus.
 
-## Next thing to do for GSoC
-Run same pipeline on Rocket.Chat-specific tasks (10-20 real tasks), then report:
-1. token reduction
-2. success quality
-3. where it fails and fallback plan
+## Troubleshooting During Demo
+
+- `429` or quota-related errors:
+	reduce `tokenBudget`, reduce `maxHops`, use a lighter model, or retry after quota reset.
+- auth or API key errors:
+	verify `GEMINI_API_KEY` is set correctly.
+- need guaranteed demo output:
+	run with `--dryRun true`.
+
+## Next Steps for GSoC Evaluation
+
+Run the same workflow on Rocket.Chat task sets and report:
+1. token reduction vs baseline
+2. task outcome quality
+3. known failure modes and fallback strategy
