@@ -30,6 +30,20 @@ export function parseBooleanArg(name: string, fallback: boolean): boolean {
   return raw === "1" || raw.toLowerCase() === "true";
 }
 
+export function parseNumberListArg(name: string, fallback: number[]): number[] {
+  const raw = parseArg(name);
+  if (!raw) {
+    return fallback;
+  }
+
+  const out = raw
+    .split(",")
+    .map((v) => Number(v.trim()))
+    .filter((v) => Number.isFinite(v) && v > 0);
+
+  return out.length > 0 ? out : fallback;
+}
+
 export function loadTasks(repoPath: string, relativePath: string): BenchmarkTask[] {
   const full = path.join(repoPath, relativePath);
   const raw = fs.readFileSync(full, "utf8");

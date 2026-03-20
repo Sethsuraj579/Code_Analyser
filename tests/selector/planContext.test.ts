@@ -29,6 +29,19 @@ function skeletonFixture(): SkeletonRecord[] {
         }
       ],
       imports: []
+    },
+    {
+      filePath: "src/mongo.ts",
+      language: "ts",
+      exports: [
+        {
+          name: "aggregateMessages",
+          kind: "function",
+          signature: "export function aggregateMessages(pipeline: object[]): Promise<Message[]>",
+          location: { line: 1, col: 1 }
+        }
+      ],
+      imports: []
     }
   ];
 }
@@ -45,7 +58,31 @@ describe("planContext", () => {
     expect(plan.entrySymbols.some((s) => s.symbol === "findUser")).toBe(true);
     expect(plan.selectedFiles).toContain("src/a.ts");
     expect(plan.selectedFiles).toContain("src/b.ts");
-    expect(plan.reasonsByFile["src/a.ts"]).toBe("entry symbol match");
+    expect(plan.reasonsByFile["src/a.ts"]).toContain("entry symbol match");
+  });
+
+  it("uses query aliases to match domain terms like database -> db", () => {
+    const plan = planContext({
+      query: "show database query function",
+      skeleton: skeletonFixture(),
+      tokenBudget: 3000,
+      maxHops: 2
+    });
+
+    expect(plan.entrySymbols.some((s) => s.symbol === "queryDb")).toBe(true);
+    expect(plan.selectedFiles).toContain("src/b.ts");
+  });
+
+  it("uses mongodb aliases to match aggregate/pipeline database questions", () => {
+    const plan = planContext({
+      query: "show mongodb aggregation pipeline for message collection",
+      skeleton: skeletonFixture(),
+      tokenBudget: 3000,
+      maxHops: 2
+    });
+
+    expect(plan.entrySymbols.some((s) => s.symbol === "aggregateMessages")).toBe(true);
+    expect(plan.selectedFiles).toContain("src/mongo.ts");
   });
 
   it("falls back to first file when no query symbol matches", () => {

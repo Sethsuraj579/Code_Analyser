@@ -1,0 +1,122 @@
+[
+  {
+    "id": "rc-auth-token-flow",
+    "area": "auth",
+    "difficulty": "medium",
+    "query": "Trace the authentication token validation flow and explain where refresh behavior is enforced.",
+    "expectedContains": ["token", "validation", "refresh"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-permissions-check",
+    "area": "permissions",
+    "difficulty": "medium",
+    "query": "Identify how permission checks are wired before mutating room settings.",
+    "expectedContains": ["permission", "room", "settings"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-message-create-path",
+    "area": "messaging",
+    "difficulty": "hard",
+    "query": "Map the call path from message creation request to persistence and outbound notifications.",
+    "expectedContains": ["message", "persist", "notification"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-thread-reply",
+    "area": "threads",
+    "difficulty": "medium",
+    "query": "Explain how thread replies are linked to parent messages and indexed for retrieval.",
+    "expectedContains": ["thread", "parent", "retrieval"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-room-membership",
+    "area": "rooms",
+    "difficulty": "medium",
+    "query": "Where is room membership enforced during message posting and how are unauthorized requests handled?",
+    "expectedContains": ["room", "membership", "unauthorized"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-search-indexing",
+    "area": "search",
+    "difficulty": "hard",
+    "query": "Find the indexing hooks that keep message search up to date after edits and deletes.",
+    "expectedContains": ["index", "search", "edit"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-rate-limit",
+    "area": "api",
+    "difficulty": "easy",
+    "query": "Describe where API rate limiting is configured and how violations are surfaced.",
+    "expectedContains": ["rate", "limit", "api"],
+    "freeTierTokenBudget": 4000
+  },
+  {
+    "id": "rc-upload-safety",
+    "area": "files",
+    "difficulty": "medium",
+    "query": "Audit file upload validation and list extension or size checks before storage.",
+    "expectedContains": ["upload", "validation", "size"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-websocket-event",
+    "area": "realtime",
+    "difficulty": "hard",
+    "query": "Follow websocket event broadcasting for new messages and explain subscriber filtering.",
+    "expectedContains": ["websocket", "broadcast", "subscriber"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-apps-engine-hook",
+    "area": "apps-engine",
+    "difficulty": "hard",
+    "query": "Locate Apps-Engine hook execution around message processing and describe failure fallback.",
+    "expectedContains": ["hook", "message", "fallback"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-logging-context",
+    "area": "observability",
+    "difficulty": "easy",
+    "query": "Explain how request context is attached to logs in server handlers.",
+    "expectedContains": ["request", "context", "log"],
+    "freeTierTokenBudget": 4000
+  },
+  {
+    "id": "rc-feature-flag",
+    "area": "config",
+    "difficulty": "medium",
+    "query": "Find feature flag checks that gate premium behavior and identify defaults.",
+    "expectedContains": ["feature", "flag", "default"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-analytics-pipeline",
+    "area": "analytics",
+    "difficulty": "medium",
+    "query": "Track analytics event emission from user action to transport layer.",
+    "expectedContains": ["analytics", "event", "transport"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-retention-policy",
+    "area": "retention",
+    "difficulty": "hard",
+    "query": "Identify retention cleanup scheduling and the policy evaluation order.",
+    "expectedContains": ["retention", "cleanup", "policy"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-federation-message",
+    "area": "federation",
+    "difficulty": "hard",
+    "query": "Explain inbound federation message validation and duplicate detection behavior.",
+    "expectedContains": ["federation", "validation", "duplicate"],
+    "freeTierTokenBudget": 6000
+  }
+]

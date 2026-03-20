@@ -1,4 +1,4 @@
-import { buildImportGraph } from "../graph/buildImportGraph";
+import { FILE_SYMBOL, buildSymbolGraph } from "../graph/buildSymbolGraph";
 import { ContextPlan, PlanContextOptions, SkeletonRecord, SymbolRef } from "../types";
 import { estimateTokensForObject } from "./tokenizer";
 
@@ -8,40 +8,120 @@ interface ScoredFile {
   reason: string;
 }
 
-function tokenizeQuery(query: string): string[] {
-  return query
-    .toLowerCase()
-    .split(/[^a-z0-9_]+/)
-    .map((w) => w.trim())
+function splitIdentifierLike(value: string): string[] {
+  return value
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_\-/]+/g, " ")
+    .split(/\s+/)
+    .map((w) => w.trim().toLowerCase())
     .filter((w) => w.length >= 2);
 }
 
-function symbolMatches(tokens: string[], value: string): boolean {
-  const n = value.toLowerCase();
-  return tokens.some((t) => n.includes(t));
-}
+function tokenizeQuery(query: string): string[] {
+  const base = splitIdentifierLike(query);
+  const expanded = new Set<string>(base);
+  const aliases: Record<string, string[]> = {
+    database: ["db"],
+    db: ["database"],
+    mongo: ["mongodb", "mongoose", "collection"],
+    mongodb: ["mongo", "mongoose", "collection", "nosql"],
+    mongoose: ["mongo", "mongodb", "schema", "model"],
+    collection: ["collections", "mongo", "mongodb"],
+    collections: ["collection", "mongo", "mongodb"],
+    aggregate: ["aggregation", "pipeline"],
+    aggregation: ["aggregate", "pipeline"],
+    pipeline: ["aggregate", "aggregation"],
+    query: ["find", "filter"],
+    index: ["indexes", "indexed"],
+    indexes: ["index"],
+    repository: ["repo"],
+    authentication: ["auth"],
+    configuration: ["config"]
+  };
 
-function findEntrySymbols(tokens: string[], skeleton: SkeletonRecord[]): SymbolRef[] {
-  const entries: SymbolRef[] = [];
+  for (const token of base) {
+    if (token.endsWith("ing") && token.length > 4) {
+      expanded.add(token.slice(0, -3));
+    }
+    if (token.endsWith("ed") && token.length > 3) {
+      expanded.add(token.slice(0, -2));
+    }
+    if (token.endsWith("s") && token.length > 3) {
+      expanded.add(token.slice(0, -1));
+    }
 
-  for (const record of skeleton) {
-    for (const exp of record.exports) {
-      if (symbolMatches(tokens, exp.name) || (exp.doc ? symbolMatches(tokens, exp.doc) : false)) {
-        entries.push({ filePath: record.filePath, symbol: exp.name });
+    const mapped = aliases[token];
+    if (mapped) {
+      for (const alias of mapped) {
+        expanded.add(alias);
       }
     }
   }
 
+  return [...expanded];
+}
+
+function matchCount(tokens: string[], values: string[]): number {
+  const joined = values.join(" ").toLowerCase();
+  let score = 0;
+
+  for (const token of tokens) {
+    if (joined.includes(token)) {
+      score += 1;
+    }
+  }
+
+  return score;
+}
+
+function findEntrySymbols(tokens: string[], skeleton: SkeletonRecord[]): Array<{ ref: SymbolRef; score: number }> {
+  const entries: Array<{ ref: SymbolRef; score: number }> = [];
+
+  for (const record of skeleton) {
+    for (const exp of record.exports) {
+      const nameTokens = splitIdentifierLike(exp.name);
+      const nameScore = matchCount(tokens, [exp.name, ...nameTokens]);
+      const docScore = exp.doc ? matchCount(tokens, [exp.doc]) : 0;
+      const signatureScore = exp.signature ? matchCount(tokens, [exp.signature]) : 0;
+      const pathScore = matchCount(tokens, [record.filePath]);
+
+      const weightedScore = nameScore * 5 + docScore * 3 + signatureScore * 2 + pathScore;
+      if (weightedScore > 0) {
+        entries.push({
+          ref: { filePath: record.filePath, symbol: exp.name },
+          score: weightedScore
+        });
+      }
+    }
+  }
+
+  entries.sort((a, b) => b.score - a.score || a.ref.filePath.localeCompare(b.ref.filePath) || a.ref.symbol.localeCompare(b.ref.symbol));
   return entries;
 }
 
-function bfsHotFiles(startFiles: string[], graph: Map<string, Set<string>>, maxHops: number): Map<string, number> {
-  const distance = new Map<string, number>();
-  const queue: Array<{ file: string; hop: number }> = [];
+function symbolKey(ref: SymbolRef): string {
+  return `${ref.filePath}::${ref.symbol}`;
+}
 
-  for (const sf of startFiles) {
-    distance.set(sf, 0);
-    queue.push({ file: sf, hop: 0 });
+function parseSymbolKey(key: string): SymbolRef {
+  const idx = key.lastIndexOf("::");
+  if (idx < 0) {
+    return { filePath: key, symbol: FILE_SYMBOL };
+  }
+  return {
+    filePath: key.slice(0, idx),
+    symbol: key.slice(idx + 2)
+  };
+}
+
+function bfsHotSymbols(start: Array<{ ref: SymbolRef; score: number }>, graph: Map<string, Set<string>>, maxHops: number): Map<string, { hop: number; seedScore: number }> {
+  const distance = new Map<string, { hop: number; seedScore: number }>();
+  const queue: Array<{ key: string; hop: number; seedScore: number }> = [];
+
+  for (const seed of start) {
+    const key = symbolKey(seed.ref);
+    distance.set(key, { hop: 0, seedScore: seed.score });
+    queue.push({ key, hop: 0, seedScore: seed.score });
   }
 
   while (queue.length > 0) {
@@ -50,15 +130,15 @@ function bfsHotFiles(startFiles: string[], graph: Map<string, Set<string>>, maxH
       continue;
     }
 
-    const neighbors = graph.get(current.file);
+    const neighbors = graph.get(current.key);
     if (!neighbors) {
       continue;
     }
 
     for (const next of neighbors) {
       if (!distance.has(next)) {
-        distance.set(next, current.hop + 1);
-        queue.push({ file: next, hop: current.hop + 1 });
+        distance.set(next, { hop: current.hop + 1, seedScore: current.seedScore });
+        queue.push({ key: next, hop: current.hop + 1, seedScore: current.seedScore });
       }
     }
   }
@@ -66,32 +146,41 @@ function bfsHotFiles(startFiles: string[], graph: Map<string, Set<string>>, maxH
   return distance;
 }
 
-function collectHotSymbols(files: string[], skeleton: SkeletonRecord[]): SymbolRef[] {
-  const recordsByFile = new Map(skeleton.map((s) => [s.filePath, s]));
-  const output: SymbolRef[] = [];
-
-  for (const file of files) {
-    const record = recordsByFile.get(file);
-    if (!record) {
-      continue;
+function collectHotSymbolsFromDistance(distance: Map<string, { hop: number; seedScore: number }>): SymbolRef[] {
+  const out: SymbolRef[] = [];
+  for (const key of distance.keys()) {
+    const ref = parseSymbolKey(key);
+    if (ref.symbol !== FILE_SYMBOL) {
+      out.push(ref);
     }
+  }
+  return out;
+}
 
-    for (const exp of record.exports) {
-      output.push({ filePath: file, symbol: exp.name });
+function scoreFiles(entryFiles: Set<string>, distance: Map<string, { hop: number; seedScore: number }>): ScoredFile[] {
+  const scoreByFile = new Map<string, { score: number; reason: string }>();
+
+  for (const [symbol, info] of distance.entries()) {
+    const ref = parseSymbolKey(symbol);
+    const filePath = ref.filePath;
+    const isEntry = entryFiles.has(filePath);
+    const hopPenalty = info.hop * 3;
+    const base = isEntry ? 100 : 20;
+    const score = Math.max(1, base + info.seedScore - hopPenalty);
+    const reason = isEntry
+      ? `entry symbol match (${ref.symbol})`
+      : `symbol dependency hop ${info.hop} via ${ref.symbol}`;
+
+    const prev = scoreByFile.get(filePath);
+    if (!prev || score > prev.score) {
+      scoreByFile.set(filePath, { score, reason });
     }
   }
 
-  return output;
-}
-
-function scoreFiles(entryFiles: Set<string>, distance: Map<string, number>): ScoredFile[] {
   const scored: ScoredFile[] = [];
 
-  for (const [filePath, hop] of distance.entries()) {
-    const isEntry = entryFiles.has(filePath);
-    const score = isEntry ? 100 : Math.max(1, 20 - hop * 3);
-    const reason = isEntry ? "entry symbol match" : `dependency hop ${hop}`;
-    scored.push({ filePath, score, reason });
+  for (const [filePath, value] of scoreByFile.entries()) {
+    scored.push({ filePath, score: value.score, reason: value.reason });
   }
 
   scored.sort((a, b) => b.score - a.score || a.filePath.localeCompare(b.filePath));
@@ -132,24 +221,30 @@ function pickFilesWithinBudget(scored: ScoredFile[], recordsByFile: Map<string, 
 
 export function planContext(options: PlanContextOptions): ContextPlan {
   const tokens = tokenizeQuery(options.query);
-  const entrySymbols = findEntrySymbols(tokens, options.skeleton);
+  const rankedEntries = findEntrySymbols(tokens, options.skeleton);
+  const entrySymbols = rankedEntries.map((e) => e.ref);
 
-  const entryFiles = new Set(entrySymbols.map((s) => s.filePath));
-  const graph = buildImportGraph(options.skeleton);
+  const entryFiles = new Set(rankedEntries.map((s) => s.ref.filePath));
+  const graph = buildSymbolGraph(options.skeleton);
 
-  const distance = bfsHotFiles([...entryFiles], graph, options.maxHops);
-  for (const filePath of entryFiles) {
-    if (!distance.has(filePath)) {
-      distance.set(filePath, 0);
+  const seeded = rankedEntries.slice(0, 12);
+  const distance = bfsHotSymbols(seeded, graph, options.maxHops);
+
+  for (const seed of seeded) {
+    const key = symbolKey(seed.ref);
+    if (!distance.has(key)) {
+      distance.set(key, { hop: 0, seedScore: seed.score });
     }
   }
 
   if (distance.size === 0) {
-    // Fallback to include first file when no symbol match exists.
-    const first = options.skeleton[0]?.filePath;
-    if (first) {
-      distance.set(first, 0);
-      entryFiles.add(first);
+    // Fallback to include first symbol when no query symbol match exists.
+    const firstFile = options.skeleton[0];
+    const firstSymbol = firstFile?.exports[0]?.name ?? FILE_SYMBOL;
+    if (firstFile) {
+      const fallback: SymbolRef = { filePath: firstFile.filePath, symbol: firstSymbol };
+      distance.set(symbolKey(fallback), { hop: 0, seedScore: 1 });
+      entryFiles.add(firstFile.filePath);
     }
   }
 
@@ -160,7 +255,7 @@ export function planContext(options: PlanContextOptions): ContextPlan {
   return {
     query: options.query,
     entrySymbols,
-    hotPaths: collectHotSymbols(picked.files, options.skeleton),
+    hotPaths: collectHotSymbolsFromDistance(distance).filter((s) => picked.files.includes(s.filePath)),
     selectedFiles: picked.files,
     tokenBudget: options.tokenBudget,
     estimatedTokens: picked.estimatedTokens,

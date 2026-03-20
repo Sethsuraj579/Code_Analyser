@@ -49,6 +49,9 @@ export interface BenchmarkTask {
   query: string;
   files?: string[];
   expectedContains?: string[];
+  area?: string;
+  difficulty?: "easy" | "medium" | "hard";
+  freeTierTokenBudget?: number;
 }
 
 export interface BenchmarkResult {

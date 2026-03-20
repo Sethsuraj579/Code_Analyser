@@ -1,0 +1,82 @@
+[
+  {
+    "id": "rc-db-message-write",
+    "area": "database",
+    "difficulty": "hard",
+    "query": "Trace message write flow from API entry to MongoDB collection insert.",
+    "expectedContains": ["message", "mongo", "insert"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-db-message-read",
+    "area": "database",
+    "difficulty": "medium",
+    "query": "Identify where message fetch queries are built and filtered before returning results.",
+    "expectedContains": ["message", "query", "filter"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-db-aggregation-unread",
+    "area": "database",
+    "difficulty": "hard",
+    "query": "Find aggregation pipeline logic for unread counts and explain each stage.",
+    "expectedContains": ["aggregation", "pipeline", "unread"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-db-index-usage",
+    "area": "database",
+    "difficulty": "medium",
+    "query": "Locate MongoDB index definitions used by room and message lookup paths.",
+    "expectedContains": ["index", "room", "message"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-db-schema-room",
+    "area": "database",
+    "difficulty": "medium",
+    "query": "Explain room schema/model fields that are required during creation and updates.",
+    "expectedContains": ["schema", "room", "update"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-db-user-presence",
+    "area": "database",
+    "difficulty": "medium",
+    "query": "Track user presence persistence and list the mongo collections involved.",
+    "expectedContains": ["presence", "collection", "user"],
+    "freeTierTokenBudget": 5000
+  },
+  {
+    "id": "rc-db-retention-cleanup",
+    "area": "database",
+    "difficulty": "hard",
+    "query": "Find retention cleanup queries and explain delete criteria against mongo collections.",
+    "expectedContains": ["retention", "delete", "collection"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-db-transaction-path",
+    "area": "database",
+    "difficulty": "hard",
+    "query": "Identify transaction-like database operations when posting or editing messages.",
+    "expectedContains": ["transaction", "message", "database"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-db-federation-storage",
+    "area": "database",
+    "difficulty": "hard",
+    "query": "Map federation event storage and duplicate detection query logic.",
+    "expectedContains": ["federation", "storage", "duplicate"],
+    "freeTierTokenBudget": 6000
+  },
+  {
+    "id": "rc-db-audit-log",
+    "area": "database",
+    "difficulty": "medium",
+    "query": "Locate audit log write/read paths and the collections used for persistence.",
+    "expectedContains": ["audit", "log", "collection"],
+    "freeTierTokenBudget": 5000
+  }
+]

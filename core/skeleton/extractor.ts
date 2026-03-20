@@ -1,8 +1,18 @@
 import path from "node:path";
-import { Node, Project, ScriptTarget, SourceFile } from "ts-morph";
+import { Node, Project, ScriptTarget, SourceFile, SyntaxKind } from "ts-morph";
 import { discoverSourceFiles } from "../ingest/discoverFiles";
 import { ExportSymbol, ImportSymbol, SkeletonRecord, SourceLanguage } from "../types";
 import { getJsDocSummary, normalizeSignature } from "./signature";
+
+function lineColForNode(node: Node): { line: number; col: number } {
+  const source = node.getSourceFile();
+  const lc = source.getLineAndColumnAtPos(node.getStartLinePos());
+  return { line: lc.line, col: lc.column };
+}
+
+function hasDefaultModifier(node: Node): boolean {
+  return Node.isModifierable(node) && node.hasModifier(SyntaxKind.DefaultKeyword);
+}
 
 function detectLanguage(filePath: string): SourceLanguage {
   const ext = path.extname(filePath).toLowerCase();
@@ -24,13 +34,11 @@ function kindFromNode(node: Node): ExportSymbol["kind"] | undefined {
 }
 
 function declarationName(node: Node): string | undefined {
-  if (
-    Node.isFunctionDeclaration(node) ||
-    Node.isClassDeclaration(node) ||
-    Node.isInterfaceDeclaration(node) ||
-    Node.isTypeAliasDeclaration(node) ||
-    Node.isEnumDeclaration(node)
-  ) {
+  if (Node.isFunctionDeclaration(node) || Node.isClassDeclaration(node)) {
+    return node.getName() ?? (hasDefaultModifier(node) ? "default" : undefined);
+  }
+
+  if (Node.isInterfaceDeclaration(node) || Node.isTypeAliasDeclaration(node) || Node.isEnumDeclaration(node)) {
     return node.getName();
   }
 
@@ -62,7 +70,7 @@ function membersForNode(node: Node): string[] | undefined {
 
 function signatureForNode(node: Node): string | undefined {
   if (Node.isFunctionDeclaration(node)) {
-    const name = node.getName() ?? "anonymous";
+    const name = node.getName() ?? (hasDefaultModifier(node) ? "default" : "anonymous");
     const typeParams = node.getTypeParameters().map((t) => t.getText()).join(", ");
     const typeParamsText = typeParams ? `<${typeParams}>` : "";
     const params = node.getParameters().map((p) => p.getText()).join(", ");
@@ -76,7 +84,16 @@ function signatureForNode(node: Node): string | undefined {
     );
   }
 
-  if (Node.isClassDeclaration(node) || Node.isInterfaceDeclaration(node) || Node.isTypeAliasDeclaration(node)) {
+  if (Node.isClassDeclaration(node)) {
+    if (!node.getName() && hasDefaultModifier(node)) {
+      return normalizeSignature("class default");
+    }
+
+    const firstLine = node.getText(false).split("\n")[0];
+    return normalizeSignature(firstLine);
+  }
+
+  if (Node.isInterfaceDeclaration(node) || Node.isTypeAliasDeclaration(node)) {
     const firstLine = node.getText(false).split("\n")[0];
     return normalizeSignature(firstLine);
   }
@@ -111,17 +128,83 @@ function toExportSymbol(node: Node): ExportSymbol | undefined {
     return undefined;
   }
 
-  const pos = node.getStartLinePos();
-  const source = node.getSourceFile();
-  const lc = source.getLineAndColumnAtPos(pos);
-
   return {
     name,
     kind,
     signature: signatureForNode(node),
     doc: getJsDocSummary(node),
     members: membersForNode(node),
-    location: { line: lc.line, col: lc.column }
+    location: lineColForNode(node)
+  };
+}
+
+function toExportSymbolFromExportDeclaration(node: Node): ExportSymbol[] {
+  if (!Node.isExportDeclaration(node)) {
+    return [];
+  }
+
+  const source = node.getModuleSpecifierValue();
+  if (!source) {
+    return [];
+  }
+
+  const symbols: ExportSymbol[] = [];
+  const named = node.getNamedExports();
+
+  if (named.length > 0) {
+    for (const spec of named) {
+      const exportedName = spec.getAliasNode()?.getText() ?? spec.getNameNode().getText();
+      const originalName = spec.getNameNode().getText();
+
+      symbols.push({
+        name: exportedName,
+        kind: "const",
+        signature: normalizeSignature(`re-export ${originalName} from '${source}'`),
+        doc: getJsDocSummary(spec),
+        location: lineColForNode(spec)
+      });
+    }
+
+    return symbols;
+  }
+
+  const namespaceExport = node.getNamespaceExport();
+  if (namespaceExport) {
+    symbols.push({
+      name: namespaceExport.getName(),
+      kind: "const",
+      signature: normalizeSignature(`re-export namespace from '${source}'`),
+      doc: getJsDocSummary(node),
+      location: lineColForNode(node)
+    });
+    return symbols;
+  }
+
+  symbols.push({
+    name: "*",
+    kind: "const",
+    signature: normalizeSignature(`re-export * from '${source}'`),
+    doc: getJsDocSummary(node),
+    location: lineColForNode(node)
+  });
+
+  return symbols;
+}
+
+function toExportSymbolFromExportAssignment(node: Node): ExportSymbol | undefined {
+  if (!Node.isExportAssignment(node) || node.isExportEquals()) {
+    return undefined;
+  }
+
+  const expression = node.getExpression()?.getText().split("\n")[0]?.trim();
+  const signature = expression ? `export default ${expression}` : "export default";
+
+  return {
+    name: "default",
+    kind: "const",
+    signature: normalizeSignature(signature),
+    doc: getJsDocSummary(node),
+    location: lineColForNode(node)
   };
 }
 
@@ -188,8 +271,21 @@ function collectExports(sourceFile: SourceFile): ExportSymbol[] {
 
   for (const decl of sourceFile.getVariableStatements()) {
     if (decl.isExported()) {
-      const out = toExportSymbol(decl);
-      if (out) symbols.push(out);
+      for (const v of decl.getDeclarations()) {
+        const out = toExportSymbol(v);
+        if (out) symbols.push(out);
+      }
+    }
+  }
+
+  for (const decl of sourceFile.getExportDeclarations()) {
+    symbols.push(...toExportSymbolFromExportDeclaration(decl));
+  }
+
+  for (const decl of sourceFile.getExportAssignments()) {
+    const out = toExportSymbolFromExportAssignment(decl);
+    if (out) {
+      symbols.push(out);
     }
   }
 

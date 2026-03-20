@@ -14,7 +14,9 @@
     "mcp:start": "tsx mcp-server/src/index.ts",
     "baseline:run": "tsx eval/runners/runBaseline.ts",
     "skeleton:build": "tsx eval/runners/buildSkeleton.ts",
-    "skeleton:benchmark": "tsx eval/runners/runSkeletonBenchmark.ts"
+    "skeleton:benchmark": "tsx eval/runners/runSkeletonBenchmark.ts",
+    "eval:realistic": "tsx eval/runners/runRealWorldEvaluation.ts",
+    "eval:db": "tsx eval/runners/runRealWorldEvaluation.ts --tasks eval/tasks/rocketchat-db-tasks.json"
   },
   "dependencies": {
     "pino": "^9.6.0",
