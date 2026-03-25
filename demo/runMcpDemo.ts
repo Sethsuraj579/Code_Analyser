@@ -204,6 +204,46 @@ function printCliFailureGuidance(stderr: string): void {
 	}
 }
 
+function summarizeCliError(stderr: string): string {
+	const text = stderr.toLowerCase();
+	if (text.includes("api_key_invalid") || text.includes("api key not valid")) {
+		return "API key is invalid. Update GEMINI_API_KEY and retry.";
+	}
+
+	if (isQuotaLikeError(stderr)) {
+		return "Quota or rate-limit reached. Try a lighter model, lower token budget, or retry later.";
+	}
+
+	if (text.includes("unavailable") || text.includes("503")) {
+		return "Model temporarily unavailable (503). Retry after a short delay.";
+	}
+
+	return "Gemini CLI request failed. Check cli.stderr with --verbose mode if needed.";
+}
+
+function sanitizeRunQueryForDisplay(result: unknown): unknown {
+	const parsed = result as {
+		plan?: unknown;
+		inputTokensEstimate?: number;
+		cli?: { exitCode?: number; durationMs?: number; stdout?: string; stderr?: string };
+	};
+
+	if (!parsed?.cli || parsed.cli.exitCode === 0) {
+		return result;
+	}
+
+	return {
+		...parsed,
+		cli: {
+			exitCode: parsed.cli.exitCode,
+			durationMs: parsed.cli.durationMs,
+			stdout: parsed.cli.stdout ?? "",
+			stderr: "[redacted - run_query failure summary printed below]"
+		},
+		cliErrorSummary: summarizeCliError(parsed.cli.stderr ?? "")
+	};
+}
+
 async function main(): Promise<void> {
 	const repoPath = parseArg("repoPath", process.cwd())!;
 	const query = parseArg("query", "How does planContext choose files under token budget?")!;
@@ -275,7 +315,8 @@ async function main(): Promise<void> {
 		}
 
 		const runQuery = parseToolText(runQueryResult.result);
-		printSection("run_query Result", runQuery);
+		const runQueryDisplay = sanitizeRunQueryForDisplay(runQuery);
+		printSection("run_query Result", runQueryDisplay);
 
 		const cli = (runQuery as { cli?: { exitCode?: number; stderr?: string } } | null)?.cli;
 		if (cli?.exitCode && cli.exitCode !== 0) {
